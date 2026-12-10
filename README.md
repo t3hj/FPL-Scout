@@ -4,6 +4,8 @@
 
 Fantasy Premier League scout and helper — form, fixtures, value, transfers and captain picks, built on the official FPL API.
 
+Star the repo if it helped your gameweek.
+
 **Status:** Live data, refreshed daily at 07:00 UTC.
 
 ![FPL Scout dashboard](docs/screenshot-desktop.png)
