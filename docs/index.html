@@ -855,7 +855,7 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
       "<div class='mw-msg' id='mw-chip-msg' aria-live='polite'></div></div>" +
       "<div class='card'><div class='mw-field'><label for='mw-captain'>Captain</label>" +
       "<select class='mw-select' id='mw-captain'>" + capOpts + "</select></div>" +
-      (v.captainTripled && v.captain ? "<div class='reason'>Triple Captain doubles " + esc(v.captain.name) + "'s score to " + v.captain.score + ".</div>" : "") +
+      (v.captainTripled && v.captain ? "<div class='reason'>Triple Captain doubles " + esc(v.captain.name) + "'s score of " + FplCaptain.formatScore(v.captain.score) + ".</div>" : "") +
       "</div>" +
       "<div class='card'><b>This week's decisions</b>" + listHtml +
       (hasAny ? "<div class='mw-row' style='margin-top:12px'><button class='mw-btn danger' id='mw-reset'>Reset the week</button></div>" : "") +
