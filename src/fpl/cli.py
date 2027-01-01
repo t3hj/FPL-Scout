@@ -33,6 +33,53 @@ def _store():
     return Store(DB_PATH)
 
 
+def _warn_if_stale(store):
+    """Say so when the cache is old. The dashboard has a stale
+    banner; the CLI printed captain and transfer picks from a
+    frozen cache with no warning at all."""
+    from datetime import datetime, timedelta, timezone
+
+    fetched = store.get_meta("fetched_at")
+    now = datetime.now(timezone.utc)
+    if fetched is not None and not isinstance(fetched, str):
+        print("Warning: cache fetch timestamp %r is unreadable — "
+              "run `python run.py refresh`." % (fetched,))
+        return
+    if not fetched:
+        print("Warning: cache has no fetch timestamp — run "
+              "`python run.py refresh` before acting on this.")
+        return
+    try:
+        at = datetime.fromisoformat(fetched.replace("Z", "+00:00"))
+    except ValueError:
+        print("Warning: cache fetch timestamp %r is unreadable — "
+              "run `python run.py refresh`." % fetched)
+        return
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=timezone.utc)
+    nxt = store.next_event()
+    deadline_passed = False
+    if nxt and isinstance(nxt.get("deadline_time"), str) \
+            and nxt.get("deadline_time"):
+        try:
+            deadline = datetime.fromisoformat(
+                nxt["deadline_time"].replace("Z", "+00:00"))
+            if deadline.tzinfo is None:
+                deadline = deadline.replace(tzinfo=timezone.utc)
+            deadline_passed = deadline < now
+        except ValueError:
+            pass
+    if at - now > timedelta(hours=1):
+        print("Warning: cache timestamp %s is in the future — "
+              "its age cannot be trusted." % fetched)
+    elif now - at >= timedelta(hours=48) or deadline_passed:
+        print("Warning: stale data — cache fetched %s%s. Run "
+              "`python run.py refresh` before acting on this."
+              % (fetched,
+                 " and its deadline has passed" if deadline_passed
+                 else ""))
+
+
 def _print_table(headers, rows):
     """Plain fixed-width table (no dependencies)."""
     widths = [len(h) for h in headers]
@@ -58,22 +105,48 @@ def cmd_refresh(args):
     bootstrap = api_mod.bootstrap_static()
     print("Fetching fixtures ...")
     fixtures = api_mod.fixtures()
-    if (
-        len(bootstrap.get("elements", [])) < 100
-        or not bootstrap.get("teams")
-        or not bootstrap.get("events")
-        or not fixtures
-    ):
+    # Types first: a 200-character string "elements" passed the
+    # length check and a string "fixtures" was truthy, so a
+    # garbled response replaced the last good cache.
+    if not isinstance(bootstrap, dict):
+        bootstrap = {}
+    if not isinstance(fixtures, list):
+        fixtures = []
+    for key in ("elements", "teams", "events"):
+        if not isinstance(bootstrap.get(key), list):
+            bootstrap[key] = []
+
+    def _unique_ids(rows):
+        # Count distinct usable ids, not rows: 200 copies of one
+        # element, one garbage team and one fixture used to pass
+        # as a complete refresh and replace the cache. A real
+        # Premier League season is 20 clubs, 38 gameweeks and
+        # 380 fixtures.
+        ids = set()
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            row_id = row.get("id")
+            if isinstance(row_id, bool) \
+                    or not isinstance(row_id, (int, float)) \
+                    or row_id != row_id or row_id in (float("inf"),) \
+                    or row_id != int(row_id) or row_id <= 0:
+                continue
+            ids.add(int(row_id))
+        return len(ids)
+
+    counts = (
+        _unique_ids(bootstrap.get("elements", [])),
+        _unique_ids(bootstrap.get("teams", [])),
+        _unique_ids(bootstrap.get("events", [])),
+        _unique_ids(fixtures),
+    )
+    if counts[0] < 100 or counts[1] < 20 or counts[2] < 38 \
+            or counts[3] < 380:
         raise SystemExit(
             "Bootstrap or fixtures look incomplete "
             "(%d players, %d teams, %d gameweeks, %d fixtures) — "
-            "keeping the last good cache."
-            % (
-                len(bootstrap.get("elements", [])),
-                len(bootstrap.get("teams", [])),
-                len(bootstrap.get("events", [])),
-                len(fixtures),
-            )
+            "keeping the last good cache." % counts
         )
     store = _store()
     n_teams, n_events, n_players = store.upsert_bootstrap(bootstrap)
@@ -96,8 +169,9 @@ def cmd_refresh(args):
 
 
 def cmd_team(args):
-    """Show the squad with live prices, form, status and next fixtures."""
+    """Show the squad with current prices, form, status and next fixtures."""
     store = _store()
+    _warn_if_stale(store)
     config = load_config(CONFIG_PATH)
     info = resolve_team_info(store, config, api_mod)
     squad, source, notes = info["squad"], info["source"], info["notes"]
@@ -167,6 +241,16 @@ def cmd_team(args):
 def cmd_scout(args):
     """Rank the best players to watch by form, value, fixtures and output."""
     store = _store()
+    _warn_if_stale(store)
+    if isinstance(args.weeks, bool) \
+            or not isinstance(args.weeks, int) or args.weeks <= 0 \
+            or isinstance(args.limit, bool) \
+            or not isinstance(args.limit, int) or args.limit <= 0:
+        print("Scout --weeks and --limit must be positive whole "
+              "numbers (got weeks=%r, limit=%r)."
+              % (args.weeks, args.limit))
+        store.close()
+        return 1
     nxt = store.next_event()
     from_event = nxt["id"] if nxt else 1
     results = scout_players(
@@ -183,11 +267,16 @@ def cmd_scout(args):
             % (nxt["name"], args.weeks)
         )
     print(
-        "Score = 2x form + 10x value + 2x fixture ease + 8x xGI/90 "
-        "+ 0.15x ICT/game. Injured players excluded; doubtful flagged."
+        "Score = (2x shrunk form + 10x shrunk value + 2x fixture "
+        "ease + 8x shrunk xGI/90 + 0.15x shrunk ICT/90 + expected "
+        "clean-sheet points per fixture - expected card deduction "
+        "per fixture) x fixtures per gameweek in the window, "
+        "horizon-availability discounted, x0.9 if congested. "
+        "Flagged with no published chance excluded; "
+        "flagged with a chance discounted, not excluded."
     )
     print()
-    headers = ["#", "Player", "Team", "Pos", "Price", "Form", "Val", "Ease", "xGI/90", "ICT/g", "Flags"]
+    headers = ["#", "Player", "Team", "Pos", "Price", "Form", "Val", "Ease", "xGI/90", "ICT/90", "Flags"]
     rows = []
     for i, metrics in enumerate(results, start=1):
         player = metrics["player"]
@@ -197,7 +286,7 @@ def cmd_scout(args):
             flags.append(metrics["status"])
         if metrics["congested"]:
             flags.append("congested")
-        if metrics["fixtures_found"] < metrics["fixtures_wanted"]:
+        if metrics.get("blanks"):
             flags.append("blank")
         rows.append(
             [
@@ -233,6 +322,7 @@ def cmd_transfers(args):
     """Transfer suggestions: who to consider selling, and rule-checked
     replacements."""
     store = _store()
+    _warn_if_stale(store)
     config = load_config(CONFIG_PATH)
     info = resolve_team_info(store, config, api_mod)
     squad, source, notes = info["squad"], info["source"], info["notes"]
@@ -262,7 +352,10 @@ def cmd_transfers(args):
                 player["web_name"],
                 team["short_name"] if team else "-",
                 player["now_cost"] / 10.0,
-                sell["sell_reason"],
+                sell["sell_reason"]
+                + (" · best replacement gain %+.1f scout-score units"
+                   % sell["gain"] if sell.get("gain") is not None
+                   else " · no legal replacement found"),
             )
         )
         if not item["options"]:
@@ -281,8 +374,9 @@ def cmd_transfers(args):
             )
         print()
     print(
-        "Prices are live prices from the API; FPL selling prices can "
-        "differ slightly when a player has risen since purchase."
+        "Replacement prices are the API prices at the last refresh; the "
+        "outgoing player is priced at his FPL selling price where the "
+        "squad data carries one, else his current price."
     )
     store.close()
     return 0
@@ -291,6 +385,7 @@ def cmd_transfers(args):
 def cmd_captain(args):
     """Captain picks for the next gameweek, from the squad and the pool."""
     store = _store()
+    _warn_if_stale(store)
     config = load_config(CONFIG_PATH)
     info = resolve_team_info(store, config, api_mod)
     squad = info["squad"]
@@ -313,13 +408,24 @@ def cmd_captain(args):
 def cmd_fixtures(args):
     """Fixture difficulty for the next few gameweeks, best and worst runs."""
     store = _store()
+    _warn_if_stale(store)
     nxt = store.next_event()
     from_event = nxt["id"] if nxt else 1
-    runs = team_runs(store, from_event, weeks=args.weeks)
+    weeks = args.weeks
+    if isinstance(weeks, bool) or not isinstance(weeks, int) \
+            or weeks <= 0:
+        print("Fixtures window must be a positive whole number "
+              "of gameweeks (got %r)." % (weeks,))
+        store.close()
+        return 1
+    runs = team_runs(store, from_event, weeks=weeks)
     if nxt:
+        # The window stops at GW38: from GW37 a five-week ask
+        # headed itself "to Gameweek 41", a gameweek that does
+        # not exist, while the runs underneath capped at 38.
         print(
             "Fixtures — %s to Gameweek %d"
-            % (nxt["name"], from_event + args.weeks - 1)
+            % (nxt["name"], min(38, from_event + weeks - 1))
         )
     print()
     print("Easiest runs:")
@@ -375,6 +481,7 @@ def cmd_fixtures(args):
 def cmd_export(args):
     """Build the dashboard data file (docs/data.json)."""
     store = _store()
+    _warn_if_stale(store)
     config = load_config(CONFIG_PATH)
     data = export_dashboard(store, config, api_mod, ROOT / "docs" / "data.json")
     print("Wrote docs/data.json")
@@ -400,7 +507,7 @@ def build_parser():
     p_refresh = sub.add_parser("refresh", help="Fetch latest FPL data into the cache.")
     p_refresh.set_defaults(func=cmd_refresh)
 
-    p_team = sub.add_parser("team", help="Show your squad with live prices and fixtures.")
+    p_team = sub.add_parser("team", help="Show your squad with current prices and fixtures.")
     p_team.set_defaults(func=cmd_team)
 
     p_scout = sub.add_parser("scout", help="Rank the best players to watch.")

@@ -109,5 +109,125 @@ class TestStore(unittest.TestCase):
             store.close()
 
 
+class TestSnapshotSemantics(unittest.TestCase):
+    def _boot(self, player_id, name, event_id):
+        return {
+            "teams": [{"id": 1, "name": "A", "short_name": "ARS"}],
+            "events": [{"id": event_id, "is_next": True}],
+            "elements": [{"id": player_id, "web_name": name,
+                          "team": 1, "element_type": 3,
+                          "now_cost": 50}],
+        }
+
+    def test_complete_bootstrap_prunes_and_partial_never_stamps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(os.path.join(tmp, "test.db"))
+            store.upsert_bootstrap(self._boot(1, "Old", 19))
+            stamped = store.get_meta("fetched_at")
+            self.assertIsNotNone(stamped)
+            # Empty response: stale cache must stay labelled stale.
+            store.set_meta("fetched_at", "2026-12-01T00:00:00+00:00")
+            self.assertEqual(store.upsert_bootstrap({}), (0, 0, 0))
+            self.assertEqual(
+                store.get_meta("fetched_at"), "2026-12-01T00:00:00+00:00")
+            self.assertEqual(
+                [p["web_name"] for p in store.players()], ["Old"])
+            # Next complete snapshot: departed player and old
+            # gameweek are gone, not scouted forever.
+            store.upsert_bootstrap(self._boot(2, "New", 20))
+            self.assertEqual(
+                [p["web_name"] for p in store.players()], ["New"])
+            self.assertEqual(store.next_event()["id"], 20)
+            self.assertEqual([e["id"] for e in store.events()], [20])
+            store.close()
+
+    def test_fixtures_replace_and_corrupt_rows_are_safe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(os.path.join(tmp, "test.db"))
+            store.upsert_fixtures([
+                {"id": 1, "event": 19, "team_h": 1, "team_a": 2},
+                {"id": 2, "event": 20, "team_h": 1, "team_a": 3},
+            ])
+            store.upsert_fixtures([
+                {"id": 1, "event": 19, "team_h": 1, "team_a": 2}])
+            self.assertEqual([f["id"] for f in store.fixtures()], [1])
+            self.assertEqual(store.upsert_fixtures([]), 0)
+            self.assertEqual([f["id"] for f in store.fixtures()], [1])
+            self.assertEqual(store.upsert_fixtures([None]), 0)
+            self.assertEqual(
+                len(store.upcoming_fixtures(1, 19, limit=-1)), 0)
+            store.close()
+
+    def test_infinite_and_boolean_counts_are_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(os.path.join(tmp, "test.db"))
+            store.upsert_bootstrap({
+                "teams": [], "events": [],
+                "elements": [{"id": 3, "web_name": "Inf",
+                               "now_cost": float("inf"),
+                               "form": float("inf"),
+                               "minutes": True}],
+            })
+            row = store.player_by_id(3)
+            self.assertIsNone(row["now_cost"])
+            self.assertIsNone(row["form"])
+            self.assertIsNone(row["minutes"])
+            store.close()
+
+
+class TestRound18Store(unittest.TestCase):
+    def test_fractional_ints_and_text_flags_are_corrupt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(os.path.join(tmp, "test.db"))
+            store.upsert_bootstrap({
+                "teams": [{"id": 1, "name": "A", "short_name": "ARS"}],
+                "events": [{"id": 19, "name": "GW19",
+                            "is_current": "false", "is_next": "false",
+                            "finished": "false"}],
+                "elements": [{"id": 3, "web_name": "Frac",
+                              "now_cost": 55.5, "minutes": 90.9}],
+            })
+            row = store.player_by_id(3)
+            self.assertIsNone(row["now_cost"])
+            self.assertIsNone(row["minutes"])
+            self.assertIsNone(store.current_event())
+            self.assertIsNone(store.next_event())
+            store.close()
+
+
+class TestRound19Store(unittest.TestCase):
+    def test_garbage_rows_do_not_wipe_or_invent_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(os.path.join(tmp, "test.db"))
+            store.upsert_bootstrap({
+                "teams": [{"id": 1, "name": "A", "short_name": "ARS"}],
+                "events": [{"id": 19, "name": "GW19", "is_next": True}],
+                "elements": [{"id": 10, "web_name": "Good",
+                              "team": 1, "element_type": 3,
+                              "now_cost": 55}],
+            })
+            store.upsert_fixtures([
+                {"id": 5, "event": 19, "team_h": 1, "team_a": 2}])
+            stamped = store.get_meta("fetched_at")
+            store.set_meta("fetched_at", "2026-12-01T00:00:00+00:00")
+            # One id-less row per section used to count as a
+            # complete bootstrap: SQLite invented id 1 for each,
+            # the good cache was deleted and stamped fresh.
+            self.assertEqual(
+                store.upsert_bootstrap(
+                    {"teams": [{}], "events": [{}], "elements": [{}]}),
+                (0, 0, 0))
+            self.assertEqual(
+                [p["web_name"] for p in store.players()], ["Good"])
+            self.assertEqual(store.next_event()["id"], 19)
+            self.assertEqual(
+                store.get_meta("fetched_at"),
+                "2026-12-01T00:00:00+00:00")
+            self.assertEqual(store.upsert_fixtures([{}]), 0)
+            self.assertEqual([f["id"] for f in store.fixtures()], [5])
+            self.assertTrue(stamped)
+            store.close()
+
+
 if __name__ == "__main__":
     unittest.main()

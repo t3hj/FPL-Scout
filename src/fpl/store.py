@@ -9,6 +9,8 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .config import plain_float
+
 # Player columns kept from the bootstrap, with their SQLite types.
 # Numeric fields that arrive as strings (form, points_per_game, ...)
 # are converted to REAL on the way in; anything unparseable is None.
@@ -59,6 +61,12 @@ PLAYER_COLUMNS = {
     "dreamteam_count": "INTEGER",
     "ep_next": "REAL",
     "ep_this": "REAL",
+    # Defensive contributions (CBIT for defenders, CBIRT
+    # for midfielders/forwards): the API publishes the
+    # season total and per-90; without them the +2
+    # threshold route was invisible to every score.
+    "defensive_contribution": "INTEGER",
+    "defensive_contribution_per_90": "REAL",
 }
 
 REAL_COLUMNS = {
@@ -66,22 +74,21 @@ REAL_COLUMNS = {
     "creativity", "threat", "ict_index", "expected_goals",
     "expected_assists", "expected_goal_involvements",
     "expected_goals_conceded", "value_form", "value_season",
-    "ep_next", "ep_this",
+    "ep_next", "ep_this", "defensive_contribution_per_90",
 }
 
 
 def _to_real(value):
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
+    return plain_float(value)
 
 
 def _to_int(value):
-    try:
-        return int(value)
-    except (TypeError, ValueError):
+    number = plain_float(value)
+    if number is None or not number.is_integer():
+        # 55.5 tenths truncating to 55 repriced a player, and
+        # id 1.9 colliding with id 1 merged two players.
         return None
+    return int(number)
 
 
 class Store:
@@ -145,6 +152,18 @@ class Store:
             """
             % player_cols
         )
+        # CREATE TABLE IF NOT EXISTS never adds a column to
+        # a cache built before it existed: a new field would
+        # silently stay missing (and its term zero) until
+        # the database was deleted by hand.
+        existing = {
+            row[1] for row in
+            self.conn.execute("PRAGMA table_info(players)")}
+        for name, typ in PLAYER_COLUMNS.items():
+            if name not in existing:
+                self.conn.execute(
+                    "ALTER TABLE players ADD COLUMN %s %s"
+                    % (name, typ))
         self.conn.commit()
 
     # -- writes ---------------------------------------------------------
@@ -163,37 +182,81 @@ class Store:
         return row["value"] if row else None
 
     def upsert_bootstrap(self, data):
-        """Store teams, gameweeks and players from bootstrap-static."""
+        """Store teams, gameweeks and players from bootstrap-static.
+
+        A complete bootstrap (teams, events and elements all
+        present) is a snapshot: rows it no longer lists are
+        pruned, so a player who leaves the league stops being
+        scouted and an old gameweek stops being "next", and only
+        then is fetched_at stamped. A partial payload upserts
+        what it carries but never stamps fetched_at — an empty
+        response used to re-label the stale cache as fresh and
+        defeat the export's 48h guard."""
+        if not isinstance(data, dict):
+            return 0, 0, 0
+        def dict_rows(key):
+            rows = data.get(key)
+            if not isinstance(rows, list):
+                return []
+            # A row with no usable id is not a row: inserting it
+            # with a NULL INTEGER PRIMARY KEY made SQLite invent
+            # id 1 for it, and one such garbage row per section
+            # counted as a "complete" bootstrap that deleted the
+            # whole cache and stamped it fresh.
+            valid = []
+            seen_ids = set()
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                row_id = _to_int(row.get("id"))
+                if row_id is None or row_id <= 0 or row_id in seen_ids:
+                    continue
+                seen_ids.add(row_id)
+                valid.append(row)
+            return valid
+        raw_teams = dict_rows("teams")
+        raw_events = dict_rows("events")
+        raw_elements = dict_rows("elements")
+        complete = bool(raw_teams and raw_events and raw_elements)
+        if complete:
+            self.conn.execute("DELETE FROM teams")
+            self.conn.execute("DELETE FROM events")
+            self.conn.execute("DELETE FROM players")
+        def _text(value):
+            return value if isinstance(value, str) else None
+
         teams = [
             (
-                t.get("id"),
-                t.get("name"),
-                t.get("short_name"),
-                t.get("strength_overall_home"),
-                t.get("strength_overall_away"),
-                t.get("strength_attack_home"),
-                t.get("strength_attack_away"),
-                t.get("strength_defence_home"),
-                t.get("strength_defence_away"),
+                _to_int(t.get("id")),
+                _text(t.get("name")),
+                _text(t.get("short_name")),
+                _to_int(t.get("strength_overall_home")),
+                _to_int(t.get("strength_overall_away")),
+                _to_int(t.get("strength_attack_home")),
+                _to_int(t.get("strength_attack_away")),
+                _to_int(t.get("strength_defence_home")),
+                _to_int(t.get("strength_defence_away")),
             )
-            for t in data.get("teams", [])
+            for t in raw_teams
         ]
         self.conn.executemany(
             "INSERT OR REPLACE INTO teams VALUES (?,?,?,?,?,?,?,?,?)", teams
         )
+        # Strict flags: the text "false" is truthy and made a
+        # finished gameweek current/next in the cache.
         events = [
             (
-                e.get("id"),
-                e.get("name"),
-                1 if e.get("is_current") else 0,
-                1 if e.get("is_next") else 0,
-                e.get("deadline_time"),
-                1 if e.get("finished") else 0,
-                e.get("average_entry_score"),
-                e.get("most_captained"),
-                e.get("top_element"),
+                _to_int(e.get("id")),
+                _text(e.get("name")),
+                1 if e.get("is_current") is True else 0,
+                1 if e.get("is_next") is True else 0,
+                _text(e.get("deadline_time")),
+                1 if e.get("finished") is True else 0,
+                _to_int(e.get("average_entry_score")),
+                _to_int(e.get("most_captained")),
+                _to_int(e.get("top_element")),
             )
-            for e in data.get("events", [])
+            for e in raw_events
         ]
         self.conn.executemany(
             "INSERT OR REPLACE INTO events VALUES (?,?,?,?,?,?,?,?,?)", events
@@ -201,47 +264,74 @@ class Store:
         cols = list(PLAYER_COLUMNS)
         placeholders = ", ".join("?" for _ in cols)
         rows = []
-        for p in data.get("elements", []):
+        for p in raw_elements:
             row = []
             for col in cols:
                 value = p.get(col)
                 if col in REAL_COLUMNS:
                     row.append(_to_real(value))
-                elif PLAYER_COLUMNS[col] == "INTEGER":
+                elif PLAYER_COLUMNS[col] == "INTEGER" or col == "id":
                     row.append(_to_int(value))
                 else:
-                    row.append(value)
+                    row.append(value if isinstance(value, str) else None)
             rows.append(tuple(row))
         self.conn.executemany(
             "INSERT OR REPLACE INTO players (%s) VALUES (%s)"
             % (", ".join(cols), placeholders),
             rows,
         )
-        self.set_meta(
-            "fetched_at", datetime.now(timezone.utc).isoformat()
-        )
+        if complete:
+            self.set_meta(
+                "fetched_at", datetime.now(timezone.utc).isoformat()
+            )
         self.conn.commit()
         return len(teams), len(events), len(rows)
 
     def upsert_fixtures(self, fixtures):
+        """Store the fixture list. A non-empty list is the whole
+        season's fixtures, so it replaces the cache: a removed
+        or rescheduled fixture used to linger and invent a
+        double gameweek. An empty or corrupt list keeps the
+        last good cache."""
+        if not isinstance(fixtures, list):
+            return 0
+        # Same rule as the bootstrap: an id-less fixture row
+        # replaced the whole fixture list with one invented
+        # id-1 row. Only usable rows replace the cache.
+        valid = []
+        seen_ids = set()
+        for fixture in fixtures:
+            if not isinstance(fixture, dict):
+                continue
+            fixture_id = _to_int(fixture.get("id"))
+            if fixture_id is None or fixture_id <= 0 \
+                    or fixture_id in seen_ids:
+                continue
+            seen_ids.add(fixture_id)
+            valid.append(fixture)
+        fixtures = valid
+        if not fixtures:
+            return 0
         rows = [
             (
-                f.get("id"),
-                f.get("code"),
-                f.get("event"),
-                1 if f.get("finished") else 0,
-                f.get("kickoff_time"),
-                f.get("team_h"),
-                f.get("team_a"),
-                f.get("team_h_score"),
-                f.get("team_a_score"),
-                f.get("team_h_difficulty"),
-                f.get("team_a_difficulty"),
-                1 if f.get("started") else 0,
-                f.get("minutes"),
+                _to_int(f.get("id")),
+                _to_int(f.get("code")),
+                _to_int(f.get("event")),
+                1 if f.get("finished") is True else 0,
+                f.get("kickoff_time")
+                if isinstance(f.get("kickoff_time"), str) else None,
+                _to_int(f.get("team_h")),
+                _to_int(f.get("team_a")),
+                _to_int(f.get("team_h_score")),
+                _to_int(f.get("team_a_score")),
+                _to_int(f.get("team_h_difficulty")),
+                _to_int(f.get("team_a_difficulty")),
+                1 if f.get("started") is True else 0,
+                _to_int(f.get("minutes")),
             )
             for f in fixtures
         ]
+        self.conn.execute("DELETE FROM fixtures")
         self.conn.executemany(
             "INSERT OR REPLACE INTO fixtures VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             rows,
@@ -286,10 +376,12 @@ class Store:
         return self._rows("SELECT * FROM events ORDER BY id")
 
     def current_event(self):
-        return self._one("SELECT * FROM events WHERE is_current = 1")
+        return self._one(
+            "SELECT * FROM events WHERE is_current = 1 ORDER BY id")
 
     def next_event(self):
-        return self._one("SELECT * FROM events WHERE is_next = 1")
+        return self._one(
+            "SELECT * FROM events WHERE is_next = 1 ORDER BY id")
 
     def fixtures(self):
         return self._rows("SELECT * FROM fixtures ORDER BY event, kickoff_time")
@@ -300,17 +392,44 @@ class Store:
             (event_id,),
         )
 
-    def upcoming_fixtures(self, team_id, from_event, limit=5):
-        """Unfinished fixtures for a team from a gameweek onwards."""
+    def upcoming_fixtures(self, team_id, from_event, limit=5,
+                          max_event=None):
+        """Unfinished fixtures for a team from a gameweek onwards,
+        optionally capped at max_event so a blank gameweek inside
+        the window stays visible instead of the window sliding
+        forward to the next fixture."""
+        # Range before float(): a huge int limit crashed
+        # float() (and would overflow the SQLite binding).
+        if isinstance(limit, int) \
+                and not isinstance(limit, bool) \
+                and limit > 1000000:
+            limit = 1000000
+        elif isinstance(limit, bool) \
+                or not isinstance(limit, (int, float)) \
+                or not -1000000 <= limit <= 1000000 \
+                or not float(limit).is_integer():
+            limit = 0
+        limit = max(0, int(limit))
+        if max_event is None:
+            return self._rows(
+                """
+                SELECT * FROM fixtures
+                WHERE event >= ? AND finished = 0
+                  AND (team_h = ? OR team_a = ?)
+                ORDER BY event, kickoff_time
+                LIMIT ?
+                """,
+                (from_event, team_id, team_id, limit),
+            )
         return self._rows(
             """
             SELECT * FROM fixtures
-            WHERE event >= ? AND finished = 0
+            WHERE event >= ? AND event <= ? AND finished = 0
               AND (team_h = ? OR team_a = ?)
             ORDER BY event, kickoff_time
             LIMIT ?
             """,
-            (from_event, team_id, team_id, limit),
+            (from_event, max_event, team_id, team_id, limit),
         )
 
     def close(self):
