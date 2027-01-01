@@ -116,6 +116,9 @@
   }
   .tile .unit { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .countdown-date { margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .stale-banner { display: none; margin: 18px 0 0; padding: 14px 16px; border: 1px solid var(--red); border-radius: var(--radius); color: var(--red); font-size: 14px; line-height: 1.5; }
+  .stale-banner.show { display: block; }
 
   /* Stat strip */
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
@@ -322,7 +325,7 @@
 
   /* ---------- My week ---------- */
   .mw-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
-  .stat .v .was { font-size: 11px; color: var(--faint); font-weight: 600; }
+  .mw-summary .stat .v .was { display: block; font-size: 11px; color: var(--faint); font-weight: 600; margin-top: 2px; }
   .mw-form label {
     display: block; font-size: 11px; font-weight: 700; letter-spacing: .1em;
     text-transform: uppercase; color: var(--muted); margin: 0 0 6px;
@@ -335,13 +338,15 @@
     padding: 10px 12px; font-size: 15px; font-family: inherit;
   }
   .mw-select:focus { outline: 2px solid var(--green); outline-offset: 1px; }
+  :focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
   .mw-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .mw-btn {
     font-family: "Archivo", sans-serif; font-size: 14px; font-weight: 800;
     border: none; border-radius: 12px; padding: 12px 18px; cursor: pointer;
     background: var(--green); color: #0a0a0a; min-height: 46px;
-    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-    transition: transform .12s ease, background-color .15s ease, border-color .15s ease, opacity .15s ease;
   }
   .mw-btn.ghost { background: rgba(255, 255, 255, .07); color: var(--ink); border: 1px solid var(--line); }
   .mw-btn.danger { background: rgba(255, 92, 108, .14); color: var(--red); border: 1px solid rgba(255, 92, 108, .35); }
@@ -365,9 +370,6 @@
     font-family: inherit; font-size: 13px; font-weight: 700;
     background: rgba(255, 255, 255, .06); color: var(--ink);
     border: 1px solid var(--line); border-radius: 20px; padding: 9px 14px; cursor: pointer;
-    min-height: 44px;
-    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-    transition: transform .12s ease, background-color .15s ease, border-color .15s ease, color .15s ease, opacity .15s ease;
   }
   .mw-chip.this-week { background: rgba(0, 255, 133, .14); color: var(--green); border-color: rgba(0, 255, 133, .5); }
   .mw-chip:disabled { opacity: .45; cursor: not-allowed; }
@@ -381,12 +383,11 @@
   .mw-decision .body { flex: 1; min-width: 0; font-size: 14px; }
   .mw-decision .body .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
   .mw-x {
-    flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%;
+    flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%;
     background: rgba(255, 255, 255, .06); color: var(--muted);
     border: 1px solid var(--line); font-size: 16px; line-height: 1; cursor: pointer;
-    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-    transition: transform .12s ease, background-color .15s ease, border-color .15s ease, color .15s ease;
   }
+  .mw-x:hover { color: var(--red); border-color: rgba(255, 92, 108, .4); }
   .pill.new { background: rgba(0, 255, 133, .12); color: var(--green); border-color: rgba(0, 255, 133, .25); }
   .mw-note { font-size: 12px; color: var(--faint); margin-top: 12px; }
 
@@ -404,48 +405,9 @@
   }
   .pill.captain { background: var(--green); color: #0a0a0a; border-color: transparent; }
   .pill.your-pick { background: rgba(125, 211, 252, .12); color: var(--sky); border-color: rgba(125, 211, 252, .3); }
-  .xi-swap-btn { padding: 8px 14px; min-height: 44px; font-size: 13px; }
+  .xi-swap-btn { padding: 8px 14px; min-height: 38px; font-size: 13px; }
   .xi-swap-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
   .xi-swap-row .mw-select { flex: 1; min-width: 180px; }
-
-  /* ---------- Press, hover, focus ---------- */
-  .mw-btn:active:not(:disabled), .mw-chip:active:not(:disabled) { transform: scale(.97); }
-  .mw-x:active { transform: scale(.92); }
-  .mw-btn:focus-visible, .mw-chip:focus-visible, .mw-x:focus-visible {
-    outline: 2px solid var(--green); outline-offset: 2px;
-  }
-  /* Hover only where a pointer can hover, so taps do not leave it stuck on. */
-  @media (hover: hover) and (pointer: fine) {
-    .mw-btn:hover:not(:disabled) { background: var(--green-deep); }
-    .mw-btn.ghost:hover:not(:disabled), .mw-chip:hover:not(:disabled) {
-      background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .2);
-    }
-    .mw-btn.danger:hover:not(:disabled) { background: rgba(255, 92, 108, .24); }
-    .mw-chip.this-week:hover:not(:disabled) { background: rgba(0, 255, 133, .22); }
-    .mw-x:hover { color: var(--red); border-color: rgba(255, 92, 108, .4); }
-  }
-
-  /* Swap picker eases in; re-rendering cancels it, so it never blocks input. */
-  @keyframes swap-in {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  .xi-swap-row { animation: swap-in .18s ease-out; }
-
-  /* Countdown digits settle in when they change. */
-  @keyframes tile-tick {
-    from { opacity: .35; transform: translateY(3px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  .tile .num.tick { animation: tile-tick .3s ease-out; }
-
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: .01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: .01ms !important;
-    }
-  }
 
   @media (max-width: 640px) {
     .stats { grid-template-columns: repeat(2, 1fr); }
@@ -470,9 +432,11 @@
     <div class="eyebrow">Fantasy Premier League · 2026/27</div>
     <h1>FPL <span class="accent">Scout</span></h1>
     <p class="sub">Form, fixtures, value, transfers and captain picks — from the official FPL API.</p>
+    <div class="stale-banner" id="stale-banner" role="alert"></div>
+    <noscript><div class="stale-banner show" role="alert">This dashboard needs JavaScript to load its data — with JavaScript off, every section below stays empty. Turn JavaScript on and reload.</div></noscript>
     <div class="countdown" id="countdown">
       <div class="countdown-label" id="countdown-label">Next deadline</div>
-      <div class="tiles">
+      <div class="tiles" aria-hidden="true">
         <div class="tile"><span class="num" id="cd-d">–</span><span class="unit">Days</span></div>
         <div class="tile"><span class="num" id="cd-h">–</span><span class="unit">Hours</span></div>
         <div class="tile"><span class="num" id="cd-m">–</span><span class="unit">Mins</span></div>
@@ -496,87 +460,94 @@
   </section>
   <section>
     <div class="section-head"><h2>My team</h2><span class="tag" id="team-tag"></span></div>
-    <p class="section-sub">Live prices, form, next fixture and status for your squad.</p>
+    <p class="section-sub">Prices, form, next fixture and status for your squad, from the daily data refresh — not live tick-by-tick prices.</p>
     <div class="load-team">
       <div class="mw-row">
         <input class="mw-select" id="load-entry-id" type="text" inputmode="numeric" placeholder="Your FPL entry ID — the number in your team URL" aria-label="FPL entry ID">
         <button class="mw-btn" id="load-team-btn" type="button">Load my team</button>
         <button class="mw-btn ghost" id="load-back-btn" type="button" style="display:none">Back to the default team</button>
       </div>
-      <p class="load-msg" id="load-msg" aria-live="polite"></p>
-      <p class="load-note">The FPL API does not allow direct browser requests, so your team loads through a public proxy — if it fails, fork the repo and set your own entry ID for a copy that updates daily.</p>
+      <p class="load-msg" id="load-msg" role="status" aria-live="polite"></p>
+      <p class="load-note">The FPL API does not allow direct browser requests, so your team loads through a public proxy — if it fails, this page keeps showing the default team and says so — fork the repo and set your own entry ID for a copy that updates daily.</p>
     </div>
     <div id="team"></div>
   </section>
   <section>
     <div class="section-head"><h2>Captain — next gameweek</h2></div>
-    <p class="section-sub">The best armband call from your squad, plus the wider pool.</p>
+    <p class="section-sub">The best armband call from your squad, plus the wider pool. The captain score ranks players against each other — higher is better, and it is not a prediction of points. The line under each name says why he ranks there (form, fixture, expected goal involvement).</p>
     <div id="captain"></div>
   </section>
   <section>
     <div class="section-head"><h2>Top scout picks</h2></div>
-    <p class="section-sub">Best players to watch, ranked by form, value, fixtures and expected output.</p>
+    <p class="section-sub">Best players to watch, ranked by form, value, fixtures and expected output. On each row: Form is FPL's rolling points-per-game figure, Ease is fixture ease (higher means easier fixtures ahead), xGI/90 is expected goal involvements per 90 minutes, and FPL xP is the official model's expected points, shown for comparison — it is not part of this score.</p>
     <div id="scout"></div>
-    <p class="muted">Score = 2× form + 10× value + 2× fixture ease + 8× expected goal involvements per 90 + 0.15× ICT per game. Injured players excluded; doubtful flagged. Rotation flags cover league fixture congestion only — European and cup fixtures are not published by the FPL API.</p>
+    <p class="muted">In plain terms: higher is better. The score rewards recent form, value for money, kind fixtures and expected goal involvement, and marks down card risk, congestion and injury doubt. It compares players with each other — it does not predict how many points anyone will score. The full formula: Score = (2× shrunk form + 10× shrunk value (season points per game per £m — a season average, not recent form) + 2× fixture ease + 8× shrunk expected goal involvements per 90 + 0.15× shrunk ICT per 90 (FPL's influence, creativity and threat index) + expected clean-sheet points per fixture + expected defensive-contribution points (2 at the 10/12-action threshold, Poisson chance from the shrunk per-90 rate; goalkeepers not eligible) − expected card deduction per fixture) × fixtures per gameweek in the window, then horizon-availability discounted and ×0.9 if congested. Players flagged unavailable with no published chance of playing are excluded; a flag with a chance above zero stays in, discounted over the fixture window, not by the full chance. No last-three-games minutes or bookmaker odds are in the data, so neither is modelled. Ownership shown is overall ownership — rival/league ownership is not published by FPL. Rotation flags cover league fixture congestion only — European and cup fixtures are not published by the FPL API.</p>
   </section>
   <section>
     <div class="section-head"><h2>Transfers to consider</h2></div>
     <p class="section-sub">Sell candidates and realistic swaps — every suggestion is rule-checked.</p>
     <div id="transfers"></div>
-    <p class="muted">Every suggestion is checked against the FPL rules (same position, affordable, max 3 per club). Prices are live prices from the API.</p>
+    <p class="muted">Sells are ranked by replacement gain (best legal replacement's scout score minus the outgoing player's), not by sell case alone. Every suggestion is checked against the FPL rules (same position, affordable, max 3 per club). Prices come from the official API at the last daily refresh, so they can lag overnight price changes.</p>
   </section>
   <section>
     <div class="section-head"><h2>Fixture runs — next 5 gameweeks</h2></div>
-    <p class="section-sub">The kindest and toughest runs ahead, with difficulty colour-coded.</p>
+    <p class="section-sub">The kindest and toughest runs ahead. Fixture difficulty runs from 1 (easiest) to 5 (hardest) and is shown as a number on every chip, not by colour alone. H is a home game, A is away.</p>
     <div id="fixtures"></div>
     <p class="muted">Fixture data covers Premier League games only.</p>
   </section>
 </main>
 <footer id="footer"></footer>
 <script src="decisions.js"></script>
-  <script src="captain.js"></script>
+<script src="captain.js"></script>
 <script src="xi.js"></script>
 <script src="foreign.js"></script>
 <script>
+/* Numeric fields are escaped too: scores/gains/points arrive
+ * in data.json (foreign teams through a public proxy), so a
+ * markup-bearing value must not render as live HTML.
+ * Apostrophes must be escaped too: names like O'Brien are put
+ * inside single-quoted option values, where a raw ' ends the
+ * attribute and the value the page reads back is truncated. */
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
-function fmtPrice(v) { return "£" + v.toFixed(1) + "m"; }
-
-function statValue(primary, detail) {
-  if (!primary) return detail || "";
-  return primary + (detail ? "<span class='was'> · " + detail + "</span>" : "");
-}
+function sellPriceOf(row) { var s = row && typeof row.selling_price === "number" ? row.selling_price : NaN; var c = row && typeof row.cost === "number" ? row.cost : NaN; return isFinite(s) && s >= 3 && s <= 20 && Math.abs(s * 10 - Math.round(s * 10)) < 1e-9 && (!isFinite(c) || s <= c + 1e-9) ? s : row.cost; }
+function fmtPrice(v) { var n = typeof v === "number" ? v : (typeof v === "string" && v.trim() !== "" ? Number(v) : NaN); return isFinite(n) ? "£" + n.toFixed(1) + "m" : "£—m"; }
+/* A numeric field spelled as text in a corrupt export
+   crashed the whole render on .toFixed, beside fmtPrice
+   which already reads the same shape as missing data. */
+function fmtNum(v, digits) { var n = typeof v === "number" ? v : (typeof v === "string" && v.trim() !== "" ? Number(v) : NaN); return isFinite(n) ? n.toFixed(digits) : "—"; }
 
 function bankValue(v) {
   return statValue(Number.isFinite(v.bank) ? fmtPrice(v.bank) : "",
     Number.isFinite(v.bankStart) && v.bank !== v.bankStart ? "was " + fmtPrice(v.bankStart) : "");
 }
-
 function transferValue(v) {
   function count(n, label) {
     return Number.isFinite(n) ? Math.max(0, Math.min(5, n)) + label : "";
   }
   return statValue(count(v.freeTransfersRemaining, " left"), count(v.freeTransfersNextWeek, " next week"));
 }
-
-fetch("data.json").then(function (r) { return r.json(); }).then(function (baseData) {
+function statValue(primary, detail) {
+  if (!primary) return detail || "";
+  return primary + (detail ? "<span class='was'> · " + detail + "</span>" : "");
+}
+fetch("data.json?v=" + Date.now()).then(function (r) { return r.json(); }).then(function (baseData) {
   var meta = baseData.meta;
   /* The team on screen. Starts as this dashboard's own team; loading
    * another entry swaps it for the foreign team (same shape). */
   var viewData = baseData;
   var gw = meta.next_gameweek ? "Gameweek " + meta.next_gameweek : "";
   var deadline = meta.next_deadline ? new Date(meta.next_deadline) : null;
+  // An unreadable deadline is an Invalid Date, which is
+  // truthy: the tiles counted NaN, the date line read
+  // "Invalid Date", and the stale check compared NaN and
+  // never fired, so corrupt data presented as live.
+  var deadlineInvalid = Boolean(deadline && isNaN(deadline));
+  if (deadlineInvalid) { deadline = null; }
 
   /* --- Countdown tiles --- */
   var label = document.getElementById("countdown-label");
   var dateLine = document.getElementById("countdown-date");
-  function setTile(id, v) {
-    var el = document.getElementById(id);
-    if (el.textContent === String(v)) return;
-    el.textContent = v;
-    el.classList.remove("tick");
-    void el.offsetWidth; /* restart the settle animation */
-    el.classList.add("tick");
-  }
+  function setTile(id, v) { document.getElementById(id).textContent = v; }
   function tick() {
     if (!deadline) { label.innerHTML = esc(gw); dateLine.textContent = ""; return; }
     label.innerHTML = "<b>" + esc(gw) + "</b> deadline";
@@ -584,6 +555,19 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
     if (ms < 0) {
       setTile("cd-d", "0"); setTile("cd-h", "0"); setTile("cd-m", "0"); setTile("cd-s", "0");
       dateLine.textContent = "Deadline passed";
+      /* The stale check below runs once at load: a page left
+       * open across the deadline kept presenting its squad,
+       * prices and chips as current, with only the countdown
+       * tiles saying otherwise. Raise the banner then too,
+       * without overwriting the fuller load-time warning. */
+      var banner = document.getElementById("stale-banner");
+      if (!banner.classList.contains("show")) {
+        banner.textContent = "Stale data: the deadline has " +
+          "passed since this page loaded. Squad, prices, free " +
+          "transfers and chips below may be out of date — " +
+          "check the FPL app before acting on them.";
+        banner.classList.add("show");
+      }
       return;
     }
     setTile("cd-d", Math.floor(ms / 86400000));
@@ -594,6 +578,35 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
   }
   tick(); setInterval(tick, 1000);
 
+  /* Honest staleness: the data refreshes daily, so anything older
+   * than 48 hours, or a deadline already passed, means the squad,
+   * prices and chips below may be wrong (a frozen export once kept
+   * showing a spent chip as available). Say so at the top instead
+   * of presenting old data as live. */
+  (function () {
+    var generated = meta.generated_at ? new Date(meta.generated_at) : null;
+    var ageMs = generated && !isNaN(generated) ? Date.now() - generated.getTime() : null;
+    var stale = ageMs === null || ageMs < -60 * 60 * 1000 ||
+      ageMs >= 48 * 60 * 60 * 1000 || deadlineInvalid ||
+      (deadline && deadline.getTime() < Date.now());
+    if (!stale) { return; }
+    var when = generated && !isNaN(generated)
+      ? generated.toLocaleString("en-GB") : "an unknown time";
+    var banner = document.getElementById("stale-banner");
+    var ageDays = ageMs !== null && ageMs >= 0
+      ? Math.floor(ageMs / (24 * 60 * 60 * 1000)) : null;
+    banner.textContent = "Stale data: this dashboard was generated " + when +
+      (ageDays !== null && ageDays >= 2 ? " (" + ageDays + " days ago)" : "") +
+      (ageMs !== null && ageMs < -60 * 60 * 1000
+        ? " (in the future — its timestamp cannot be trusted)" : "") +
+      (deadlineInvalid
+        ? " and its deadline cannot be read" : "") +
+      (deadline && deadline.getTime() < Date.now()
+        ? " and its deadline has passed" : "") +
+      ". Squad, prices, free transfers and chips below may be out of date — check the FPL app before acting on them.";
+    banner.classList.add("show");
+  })();
+
   /* --- My week: decisions state --- */
   /* viewScope namespaces the saved decisions: none for the default
    * team, "entry<id>" for a loaded team, so one visitor's decisions
@@ -603,7 +616,6 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
   var decisions = store.load(meta.next_gameweek);
   var selectedOut = null; // "Name|TEAM" of the OUT pick in the form
   var selectedIn = null;  // "Name|TEAM" of the IN pick in the form
-  var undoReset = null;   // decisions snapshot from the last reset, until the next change
   document.getElementById("myweek-tag").textContent = gw;
 
   function currentView() { return FplDecisions.applyDecisions(viewData, decisions); }
@@ -614,13 +626,7 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
       if (m) { m.textContent = "Could not save on this device (storage is blocked)."; m.className = "mw-msg err"; }
       return;
     }
-    undoReset = null;
     renderDynamic();
-  }
-  function undoResetHtml() {
-    return undoReset
-      ? "<div class='mw-row' style='margin-top:12px'><button class='mw-btn ghost' data-undo-reset='1'>Undo reset</button></div>"
-      : "";
   }
 
   /* --- Status helpers --- */
@@ -657,15 +663,20 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
   function renderTeam(v) {
     var POS_ORDER = ["GK", "DEF", "MID", "FWD"];
     var POS_LABEL = { GK: "Goalkeepers", DEF: "Defenders", MID: "Midfielders", FWD: "Forwards" };
-    var groups = {};
-    v.squadRows.forEach(function (r) { (groups[r.position] = groups[r.position] || []).push(r); });
+    var groups = Object.create(null);
+    v.squadRows.forEach(function (r) { var pos = FplXI.posOf(r.position) || r.position; (groups[pos] = groups[pos] || []).push(r); });
+    if (!v.squadRows.length) {
+      document.getElementById("team").innerHTML =
+        "<p class='muted'>No squad in this export — refresh the data or load your team above.</p>";
+      return;
+    }
     document.getElementById("team").innerHTML = POS_ORDER.map(function (pos) {
       var list = groups[pos] || [];
       if (!list.length) return "";
       var rowsHtml = list.map(function (r) {
         var fx = r.next_fixture;
         var next = fx
-          ? "<span class='" + diffClass(fx.difficulty) + "'>" + esc(fx.opponent) + " (" + (fx.home ? "H" : "A") + ")</span>"
+          ? "<span class='" + diffClass(fx.difficulty) + "'>" + esc(fx.opponent) + " (" + (fx.home ? "H" : "A") + ") · d" + esc(fx.difficulty) + "</span>"
           : "<span class='pill neutral'>No fixture</span>";
         var st = statusInfo(r.status);
         var news = st.news ? "<div class='player-news'>" + esc(st.news) + "</div>" : "";
@@ -676,8 +687,8 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
           "<span class='team-chip'>" + esc(r.team_short || "-") + "</span>" + newPill + "</div>" + news + "</div>" +
           "<div class='player-stats'>" +
           "<div class='pstat'><span class='k'>Price</span><span class='v'>" + (r.cost != null ? fmtPrice(r.cost) : "-") + "</span></div>" +
-          "<div class='pstat'><span class='k'>Pts</span><span class='v'>" + (r.total_points != null ? r.total_points : "-") + "</span></div>" +
-          "<div class='pstat'><span class='k'>Form</span><span class='v" + formClass(r.form) + "'>" + (r.form != null ? r.form.toFixed(1) : "-") + "</span></div>" +
+          "<div class='pstat'><span class='k'>Pts</span><span class='v'>" + (r.total_points != null ? esc(r.total_points) : "-") + "</span></div>" +
+          "<div class='pstat'><span class='k'>Form</span><span class='v" + formClass(r.form) + "'>" + (r.form != null ? fmtNum(r.form, 1) : "-") + "</span></div>" +
           "<div class='pstat'><span class='k'>Next</span>" + next + "</div>" +
           "<span class='pill" + st.cls + "'>" + esc(st.label) + "</span>" +
           "</div></div>";
@@ -687,13 +698,11 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
   }
 
   /* --- Captain (override + triple captain applied) --- */
-  function renderCaptain(v) {
-    document.getElementById("captain").innerHTML = FplCaptain.captainHeroHtml(v, viewData.captain);
-  }
-  
+  function renderCaptain(v) { document.getElementById("captain").innerHTML = FplCaptain.captainHeroHtml(v, viewData.captain); }
+
   /* --- Transfers (sold players removed, options re-checked at the new bank) --- */
   function renderTransfers(v) {
-    var sold = {};
+    var sold = Object.create(null);
     v.removedRows.forEach(function (r) { sold[r.web_name] = true; });
     var cards = viewData.transfers.filter(function (t) { return !sold[t.sell_name]; }).map(function (t) {
       var opts = t.options.filter(function (o) {
@@ -708,21 +717,32 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
       return "<div class='card transfer-card'><div class='sell-head'><span class='sell-tag'>SELL</span>" +
         "<b>" + esc(t.sell_name) + "</b><span class='team-chip'>" + esc(t.sell_team) + "</span>" +
         "<span class='muted'>" + fmtPrice(t.sell_price) + "</span></div>" +
-        "<div class='reason'>" + esc(t.sell_reason) + "</div>" + opts + "</div>";
+        "<div class='reason'>" + esc(t.sell_reason) +
+        (t.gain != null
+          ? " · best replacement gain " + (t.gain >= 0 ? "+" : "") + esc(t.gain) +
+            " scout-score units" + (t.gain < 0 ? " (every legal replacement scores worse — keeping him ranks higher)" : "")
+          : " · no legal replacement found") +
+        "</div>" + opts + "</div>";
     }).join("");
     document.getElementById("transfers").innerHTML = cards || "<p class='muted'>No sell candidates stand out right now.</p>";
   }
 
   /* --- My week --- */
   function inCandidates(outRow, v) {
-    var list = [], seen = {};
-    function add(name, team, position, price, status) {
+    var list = [], seen = Object.create(null);
+    function add(name, team, position, price, status, chance) {
       var key = name + "|" + team;
       if (seen[key]) return; seen[key] = true;
-      list.push({ name: name, team: team, position: position, price: price, status: status });
+      list.push({ name: name, team: team, position: position, price: price, status: status, chance_of_playing: chance != null ? chance : null });
     }
     (viewData.scout || []).forEach(function (s) {
-      if (s.position === outRow.position) add(s.name, s.team, s.position, s.price, s.status);
+      if (FplXI.posOf(s.position) === FplXI.posOf(outRow.position)) add(s.name, s.team, s.position, s.price, s.status, s.chance_of_playing);
+    });
+    /* The full pool, not just the top-20 scout list: a cheap
+     * enabler off that list could not be bought in the planner
+     * at all, and transfer options arrived with no status. */
+    (viewData.players || []).forEach(function (s) {
+      if (FplXI.posOf(s.position) === FplXI.posOf(outRow.position)) add(s.name, s.team, s.position, s.price, s.status, s.chance_of_playing);
     });
     (viewData.transfers || []).forEach(function (t) {
       if (t.sell_name === outRow.web_name) t.options.forEach(function (o) {
@@ -753,14 +773,17 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
     var cand = inCandidates(outRow, v).find(function (c) { return (c.name + "|" + c.team) === inSel.value; });
     if (!outRow || !cand) return;
     var check = FplDecisions.validateTransfer(v.squadRows, v.bank, outRow, cand);
-    var cost = FplDecisions.nextTransferCost(viewData.team, decisions);
+    /* Priced on the applied decisions, not the raw stored
+     * list: a stale transfer/chip applyDecisions dropped
+     * still charged (or freed) this preview. */
+    var cost = FplDecisions.nextTransferCost(viewData.team, v.decisions);
     if (!check.ok) {
       msg.textContent = check.reasons.join(" ");
       msg.className = "mw-msg err";
     } else {
       msg.textContent = "This transfer: " + (cost === 0 ? "Free" : "−4 pts") +
         (v.transfersFree ? " (Wildcard / Free Hit — all transfers free this week)" : "") +
-        " · Bank after: " + fmtPrice(v.bank + outRow.cost - cand.price) + ".";
+        " · Bank after: " + fmtPrice(v.bank + sellPriceOf(outRow) - cand.price) + ".";
       msg.className = "mw-msg ok";
     }
   }
@@ -795,8 +818,10 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
     var d = v.decisions;
     var summary =
       "<div class='mw-summary'>" +
-      "<div class='stat'><div class='k'>Free transfers</div><div class='v'>" + transferValue(v) + "</div></div>" +
-      "<div class='stat'><div class='k'>Bank</div><div class='v'>" + bankValue(v) + "</div></div>" +
+      "<div class='stat'><div class='k'>Free transfers next week</div><div class='v'>" + v.freeTransfersEnd +
+        (v.freeTransfersEnd !== v.freeTransfersStart ? "<span class='was'>" + v.freeTransfersStart + " at the deadline</span>" : "") + "</div></div>" +
+      "<div class='stat'><div class='k'>Bank</div><div class='v'>" + fmtPrice(v.bank) +
+        (v.bank !== v.bankStart ? "<span class='was'>was " + fmtPrice(v.bankStart) + "</span>" : "") + "</div></div>" +
       "<div class='stat'><div class='k'>Points cost</div><div class='v'>" + (v.pointsCost ? "−" + v.pointsCost + " pts" : "0 pts") + "</div></div>" +
       "<div class='stat'><div class='k'>Captain</div><div class='v'>" + esc(v.captain ? v.captain.name : "—") + "</div></div>" +
       "</div>";
@@ -807,14 +832,14 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
         esc(r.web_name) + " (" + esc(r.team_short) + ", " + esc(r.position) + ") — " + fmtPrice(r.cost) + "</option>";
     }).join("");
 
-    var chipsHtml = "<div class='mw-chips'>" + FplDecisions.CHIPS.map(function (chip) {
+    var chipsHtml = "<div class='mw-chips' role='group' aria-labelledby='mw-chips-label'>" + FplDecisions.CHIPS.map(function (chip) {
       var st = v.chips[chip];
       var label = FplDecisions.CHIP_LABELS[chip];
       var disabled = st.state === "used-earlier" ? " disabled" : "";
       var cls = st.state === "used-this-week" ? " this-week" : "";
-      var note = st.state === "used-earlier" ? esc(st.note) : (st.state === "used-this-week" ? "Used this week — tap to undo" : "Available");
-      return "<button class='mw-chip" + cls + "' data-chip='" + chip + "'" + disabled +
-        " aria-pressed='" + (st.state === "used-this-week") + "'>" +
+      var note = st.state === "used-earlier" ? esc(st.note) : (st.state === "used-this-week" ? "Used this week — tap to undo" : (st.note ? "Available — " + esc(st.note) : "Available"));
+      return "<button class='mw-chip" + cls + "' data-chip='" + chip +
+        "' aria-pressed='" + (st.state === "used-this-week") + "'" + disabled + ">" +
         esc(label) + "<span class='note'>" + note + "</span></button>";
     }).join("") + "</div>";
 
@@ -844,7 +869,7 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
     });
     if (d.captain) {
       entries += "<div class='mw-decision'><div class='body'><b>Captain: " + esc(d.captain) + "</b>" +
-        "<div class='sub'>Your pick" + (v.captainTripled ? " · Triple Captain doubles the score" : "") + "</div></div>" +
+        "<div class='sub'>Your pick" + (v.captainTripled ? " · Triple Captain: points ×3 instead of ×2" : "") + "</div></div>" +
         "<button class='mw-x' data-remove-captain='1' aria-label='Remove captain pick'>×</button></div>";
     }
     var hasAny = d.transfers.length || d.rolled || d.chipsUsed.length || d.captain;
@@ -861,16 +886,16 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
       "<div class='mw-row'><button class='mw-btn' id='mw-add'>Add transfer</button>" +
       "<button class='mw-btn ghost' id='mw-roll'" + (d.transfers.length ? " disabled" : "") + ">" +
       (d.rolled ? "Rolled ✓ — tap to undo" : "Roll the transfer") + "</button></div>" +
-      "<div class='mw-msg' id='mw-msg' aria-live='polite'></div></div>" +
-      "<div class='card'><label>Chips — one per gameweek</label><div style='height:8px'></div>" + chipsHtml +
-      "<div class='mw-msg' id='mw-chip-msg' aria-live='polite'></div></div>" +
+      "<div class='mw-msg' id='mw-msg' role='status' aria-live='polite'></div></div>" +
+      "<div class='card'><label id='mw-chips-label'>Chips — one per gameweek</label>" +
+      "<div style='height:8px'></div>" + chipsHtml +
+      "<div class='mw-msg' id='mw-chip-msg' role='status' aria-live='polite'></div></div>" +
       "<div class='card'><div class='mw-field'><label for='mw-captain'>Captain</label>" +
       "<select class='mw-select' id='mw-captain'>" + capOpts + "</select></div>" +
-      (v.captainTripled && v.captain ? "<div class='reason'>Triple Captain doubles " + esc(v.captain.name) + "'s score of " + FplCaptain.formatScore(v.captain.score) + ".</div>" : "") +
+      (v.captainTripled && v.captain ? "<div class='reason'>Triple Captain makes " + esc(v.captain.name) + "'s points count three times instead of two. The captain score above (" + FplCaptain.formatScore(v.captain.score) + ") is a ranking score, so it is not scaled.</div>" : "") +
       "</div>" +
       "<div class='card'><b>This week's decisions</b>" + listHtml +
       (hasAny ? "<div class='mw-row' style='margin-top:12px'><button class='mw-btn danger' id='mw-reset'>Reset the week</button></div>" : "") +
-      undoResetHtml() +
       "</div>" +
       (v.ignored ? "<p class='mw-note'>Some saved decisions no longer match the squad and were ignored.</p>" : "") +
       "<p class='mw-note'>Decisions are saved on this device only for now. Syncing them to the repo is coming — see the README.</p>";
@@ -907,7 +932,7 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
       next.transfers.push({
         out: outRow.web_name, outTeam: outRow.team_short,
         in: cand.name, inTeam: cand.team,
-        position: outRow.position, outPrice: outRow.cost, inPrice: cand.price,
+        position: outRow.position, outPrice: sellPriceOf(outRow), inPrice: cand.price,
       });
       selectedOut = null; selectedIn = null;
       save(next);
@@ -978,7 +1003,6 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
     });
     var resetBtn = document.getElementById("mw-reset");
     if (resetBtn) resetBtn.addEventListener("click", function () {
-      undoReset = JSON.parse(JSON.stringify(decisions));
       store.clear(meta.next_gameweek);
       decisions = FplDecisions.emptyDecisions(meta.next_gameweek);
       selectedOut = null; selectedIn = null;
@@ -993,14 +1017,21 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
     var el = document.getElementById("xi");
     document.getElementById("xi-tag").textContent = gw;
     var captainName = v.captain ? v.captain.name : null;
-    var pick = FplXI.pickXI(v.squadRows, viewData.scout, captainName);
+    // Name plus club: web names collide, and the first Silva
+    // in the squad is not necessarily the captain.
+    var captainTeam = v.captain ? v.captain.team : null;
+    var captainId = v.captain ? v.captain.id : null;
+    // Full player pool, not just the top scout picks: a squad
+    // player off the scout list otherwise scores with xGI
+    // silently treated as zero.
+    var pick = FplXI.pickXI(v.squadRows, viewData.players || viewData.scout, captainName, captainTeam, captainId);
     if (!pick) {
       el.innerHTML = "<p class='muted'>Not enough players in the squad to pick a team.</p>";
       return;
     }
-    var view = FplXI.applyXiOverrides(pick, decisions.xi, captainName);
-    var pickedIn = {};
-    var benchedByYou = {};
+    var view = FplXI.applyXiOverrides(pick, decisions.xi, captainName, captainTeam, captainId);
+    var pickedIn = Object.create(null);
+    var benchedByYou = Object.create(null);
     view.applied.forEach(function (s) {
       pickedIn[s.in + "|" + s.inTeam] = true;
       benchedByYou[s.out + "|" + s.outTeam] = true;
@@ -1009,7 +1040,7 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
     function xiRow(r, opts) {
       opts = opts || {};
       var tags = "";
-      if (captainName && r.web_name === captainName) tags += "<span class='pill captain'>★ Captain</span>";
+      if (FplXI.isCaptainRow(r, captainName, captainTeam, captainId)) tags += "<span class='pill captain'>★ Captain</span>";
       if (pickedIn[r.web_name + "|" + r.team_short]) tags += "<span class='pill your-pick'>Your pick</span>";
       if (benchedByYou[r.web_name + "|" + r.team_short]) tags += "<span class='pill info'>Benched by you</span>";
       if (r.isNew) tags += "<span class='pill new'>NEW</span>";
@@ -1018,20 +1049,21 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
       var swapHtml = "";
       if (opts.swap) {
         var key = r.web_name + "|" + r.team_short;
-        var isCaptainRow = captainName && r.web_name === captainName;
+        var isCaptainRow = FplXI.isCaptainRow(r, captainName, captainTeam, captainId);
         if (isCaptainRow) {
           swapHtml = "<div class='reason'>Captain — change the armband in My week instead.</div>";
         } else if (xiSwapFor === key) {
-          var options = FplXI.eligibleSwaps(view, r, captainName).map(function (c) {
+          var options = FplXI.eligibleSwaps(view, r, captainName, captainTeam, captainId).map(function (c) {
             return "<option value='" + esc(c.web_name + "|" + c.team_short) + "'>" +
               esc(c.web_name) + " (" + esc(c.team_short) + ", " + esc(c.position) + ") — " + c.xiScore.toFixed(1) + "</option>";
           }).join("");
-          swapHtml = "<div class='xi-swap-row'><select class='mw-select' id='xi-swap-select'>" +
+          swapHtml = "<div class='xi-swap-row'><label class='sr-only' for='xi-swap-select'>Swap in</label>" +
+            "<select class='mw-select' id='xi-swap-select'>" +
             "<option value=''>Swap in…</option>" + options + "</select>" +
             "<button class='mw-btn' id='xi-swap-confirm'>Swap</button>" +
             "<button class='mw-btn ghost' id='xi-swap-cancel'>Cancel</button></div>";
         } else {
-          swapHtml = "<button class='mw-btn ghost xi-swap-btn' data-xi-swap='" + esc(key) + "' aria-expanded='false'>Swap</button>";
+          swapHtml = "<button class='mw-btn ghost xi-swap-btn' data-xi-swap='" + esc(key) + "'>Swap</button>";
         }
       }
       return "<div class='player-row'>" +
@@ -1041,7 +1073,7 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
         "<span class='team-chip'>" + esc(r.team_short || "-") + "</span>" + tags + "</div>" +
         "<div class='reason'>" + esc(r.xiReason || "") + "</div>" + news + swapHtml + "</div>" +
         "<div class='player-stats'>" +
-        "<div class='pstat'><span class='k'>Expected</span><span class='v'>" + r.xiScore.toFixed(1) + "</span></div>" +
+        "<div class='pstat'><span class='k'>Model score</span><span class='v'>" + r.xiScore.toFixed(1) + "</span></div>" +
         "<span class='pill" + st.cls + "'>" + esc(st.label) + "</span>" +
         "</div></div>";
     }
@@ -1049,11 +1081,18 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
     var POS_ORDER = ["GK", "DEF", "MID", "FWD"];
     var POS_LABEL = { GK: "Goalkeeper", DEF: "Defenders", MID: "Midfielders", FWD: "Forwards" };
     var head = "<div class='xi-head'><span class='xi-formation'>" + esc(view.formation) + "</span>" +
-      "<span class='xi-total'>Model total " + view.total.toFixed(1) + " pts</span>" +
+      "<span class='xi-total'>Model total " + view.total.toFixed(1) + " (ranking score, not points)</span>" +
+      (v.decisions && v.decisions.chipsUsed.indexOf("bench_boost") !== -1
+        ? "<span class='pill info'>Bench Boost — bench model total " +
+          view.benchTotal.toFixed(1) + ", all 15 with captain doubled " +
+          view.all15Total.toFixed(1) + "</span>"
+        : "") +
       (view.captainForced ? "<span class='pill warn'>Captain forced in — " + esc(view.droppedForCaptain) + " benched</span>" : "") +
+      (view.captainBenched ? "<span class='pill bad'>Captain is " + esc(view.captainBenched) + " — change the armband in My week</span>" : "") +
+      (view.forcedStarters && view.forcedStarters.length ? "<span class='pill bad'>No legal XI without starting " + esc(view.forcedStarters.join(", ")) + " — a transfer or chip is the fix, not the bench order</span>" : "") +
       "</div>";
 
-    var groups = {};
+    var groups = Object.create(null);
     view.starters.forEach(function (r) { (groups[r.position] = groups[r.position] || []).push(r); });
     var startersHtml = POS_ORDER.map(function (pos) {
       var list = groups[pos] || [];
@@ -1062,8 +1101,11 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
         list.map(function (r) { return xiRow(r, { swap: true }); }).join("") + "</div>";
     }).join("");
 
+    var subNum = 0;
     var benchHtml = "<div class='pos-group'><h3>Bench — auto-sub order</h3>" +
-      view.bench.map(function (r, i) { return xiRow(r, { subNum: i + 1 }); }).join("") + "</div>";
+      view.bench.map(function (r) {
+        return xiRow(r, { subNum: r.position === "GK" ? "GK" : ++subNum });
+      }).join("") + "</div>";
 
     var changesHtml = "";
     if (view.applied.length) {
@@ -1076,19 +1118,17 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
         "<div class='mw-row' style='margin-top:12px'><button class='mw-btn danger' id='xi-reset'>Reset XI picks</button></div></div>";
     }
 
-    var notes = "<p class='muted'>Subs come on in order, but only if the formation stays legal — a goalkeeper only replaces a goalkeeper, and the team must keep 3–5 defenders, 3–5 midfielders and 1–3 forwards.</p>" +
-      "<p class='muted'>Expected points use the captain-score formula (form × fixture ease + xGI/90). New signings use a 3-week fixture average until the next refresh. This is a form-and-fixture guide, not a projection engine.</p>" +
+    var notes = "<p class='muted'>Subs come on in order, but only if the formation stays legal — a goalkeeper only replaces a goalkeeper, and the team must keep 3–5 defenders, 2–5 midfielders and 1–3 forwards.</p>" +
+      "<p class='muted'>Model scores use the captain-score formula ((shrunk form + 1) × (6 − difficulty) / 3 + 2 × shrunk xGI/90 × (6 − difficulty) / 3 + expected clean-sheet points + expected defensive-contribution points − expected card deduction, marked down for doubt and congestion) — a ranking score, not expected points. New signings are scored on their actual next fixture from the player pool; a blank signing scores 0. This is a form-and-fixture guide, not a projection engine.</p>" +
       (view.ignored ? "<p class='mw-note'>Some saved XI swaps no longer apply and were ignored.</p>" : "") +
       (!view.applied.length ? "<p class='mw-note'>Tap Swap on any starter to change the pick — your choice is saved for this gameweek. The captain can't be swapped out; change the captain in My week instead.</p>" : "");
 
-    el.innerHTML = head + startersHtml + benchHtml + changesHtml + undoResetHtml() + notes;
+    el.innerHTML = head + startersHtml + benchHtml + changesHtml + notes;
 
     el.querySelectorAll("[data-xi-swap]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         xiSwapFor = btn.getAttribute("data-xi-swap");
         renderXI(v);
-        var sel = document.getElementById("xi-swap-select");
-        if (sel) sel.focus({ preventScroll: true });
       });
     });
     var confirmBtn = document.getElementById("xi-swap-confirm");
@@ -1108,12 +1148,8 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
     });
     var cancelBtn = document.getElementById("xi-swap-cancel");
     if (cancelBtn) cancelBtn.addEventListener("click", function () {
-      var key = xiSwapFor;
       xiSwapFor = null;
       renderXI(v);
-      el.querySelectorAll("[data-xi-swap]").forEach(function (btn) {
-        if (btn.getAttribute("data-xi-swap") === key) btn.focus({ preventScroll: true });
-      });
     });
     el.querySelectorAll("[data-remove-xi]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -1126,49 +1162,13 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
     });
     var resetBtn = document.getElementById("xi-reset");
     if (resetBtn) resetBtn.addEventListener("click", function () {
-      var snapshot = JSON.parse(JSON.stringify(decisions));
       var next = JSON.parse(JSON.stringify(decisions));
       next.xi = [];
       save(next);
-      undoReset = snapshot;
-      renderDynamic();
-      var undoBtn = el.querySelector("[data-undo-reset]");
-      if (undoBtn) undoBtn.focus({ preventScroll: true });
     });
   }
 
-  /* Re-rendering replaces the clicked control, which drops keyboard
-   * focus to the top of the page. Remember which control had focus
-   * and put it back on its replacement. */
-  var FOCUS_ATTRS = ["data-chip", "data-remove-transfer", "data-remove-roll",
-    "data-remove-chip", "data-remove-captain", "data-remove-xi", "data-xi-swap"];
-  function captureFocus() {
-    var el = document.activeElement;
-    if (!el || el === document.body) return null;
-    if (el.id) return { id: el.id };
-    for (var i = 0; i < FOCUS_ATTRS.length; i++) {
-      var value = el.getAttribute(FOCUS_ATTRS[i]);
-      if (value != null) return { attr: FOCUS_ATTRS[i], value: value };
-    }
-    return null;
-  }
-  function restoreFocus(mark) {
-    if (!mark) return;
-    var target = null;
-    if (mark.id === "mw-reset" || mark.id === "xi-reset") {
-      target = document.querySelector("[data-undo-reset]");
-    } else if (mark.id) {
-      target = document.getElementById(mark.id);
-    } else {
-      document.querySelectorAll("[" + mark.attr + "]").forEach(function (el) {
-        if (!target && el.getAttribute(mark.attr) === mark.value) target = el;
-      });
-    }
-    if (target) target.focus({ preventScroll: true });
-  }
-
   function renderDynamic() {
-    var focusMark = captureFocus();
     var v = currentView();
     renderStats(v);
     renderTeam(v);
@@ -1176,35 +1176,33 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
     renderTransfers(v);
     renderMyWeek(v);
     renderXI(v);
-    document.querySelectorAll("[data-undo-reset]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        if (undoReset) save(undoReset);
-      });
-    });
-    restoreFocus(focusMark);
   }
 
   /* --- Scout (once — unaffected by decisions) --- */
   function scoutFlag(s) {
     var map = { d: ["Doubtful", " warn"], i: ["Injured", " bad"], s: ["Suspended", " bad"], u: ["Unavailable", " neutral"], n: ["Not available", " neutral"] };
-    var m = map[s];
+    var m = Object.prototype.hasOwnProperty.call(map, s) ? map[s] : null;
     return m ? "<span class='pill" + m[1] + "'>" + m[0] + "</span>" : "";
   }
-  document.getElementById("scout").innerHTML = viewData.scout.slice(0, 10).map(function (p, i) {
+  document.getElementById("scout").innerHTML = !viewData.scout.length
+    ? "<p class='muted'>No scout picks in this export — refresh the data before acting on transfers.</p>"
+    : viewData.scout.slice(0, 10).map(function (p, i) {
     var flags = scoutFlag(p.status);
     if (p.congested) flags += "<span class='pill info'>Congested</span>";
     if (p.blank) flags += "<span class='pill neutral'>Blank GW</span>";
+    if (p.suspension_risk) flags += "<span class='pill warn'>One yellow from a ban</span>";
     return "<div class='scout-row'><span class='rank" + (i < 3 ? " top3" : "") + "'>" + (i + 1) + "</span>" +
       "<div class='scout-main'><div class='scout-line'><span class='scout-name'>" + esc(p.name) + "</span>" +
       "<span class='team-chip'>" + esc(p.team) + "</span><span class='pos'>" + esc(p.position) + "</span></div>" +
       (flags ? "<div class='scout-flags'>" + flags + "</div>" : "") + "</div>" +
       "<div class='scout-stats'>" +
       "<div class='pstat'><span class='k'>Price</span><span class='v'>" + fmtPrice(p.price) + "</span></div>" +
-      "<div class='pstat'><span class='k'>Form</span><span class='v" + formClass(p.form) + "'>" + p.form.toFixed(1) + "</span></div>" +
-      "<div class='pstat'><span class='k'>Value</span><span class='v'>" + p.value.toFixed(2) + "</span></div>" +
-      "<div class='pstat'><span class='k'>Ease</span><span class='v'>" + (p.ease != null ? p.ease.toFixed(1) : "-") + "</span></div>" +
-      "<div class='pstat'><span class='k'>xGI/90</span><span class='v'>" + p.xgi90.toFixed(2) + "</span></div>" +
-      "</div><div class='scout-score'><span class='k'>Score</span><span class='v'>" + p.score + "</span></div></div>";
+      "<div class='pstat'><span class='k'>Form</span><span class='v" + formClass(p.form) + "'>" + fmtNum(p.form, 1) + "</span></div>" +
+      "<div class='pstat'><span class='k'>Season pts/£m</span><span class='v'>" + fmtNum(p.value, 2) + "</span></div>" +
+      (p.ep_next != null ? "<div class='pstat'><span class='k'>FPL xP (their model)</span><span class='v'>" + fmtNum(p.ep_next, 1) + "</span></div>" : "") +
+      "<div class='pstat'><span class='k'>Ease</span><span class='v'>" + (p.ease != null ? fmtNum(p.ease, 1) : "-") + "</span></div>" +
+      "<div class='pstat'><span class='k'>xGI/90</span><span class='v'>" + fmtNum(p.xgi90, 2) + "</span></div>" +
+      "</div><div class='scout-score'><span class='k'>Score</span><span class='v'>" + esc(p.score) + "</span></div></div>";
   }).join("");
 
   /* --- Fixtures (once) --- */
@@ -1212,14 +1210,16 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
     var out = [];
     var re = /([A-Z]{3}) \((H|A)\) d([1-5])/g, m;
     while ((m = re.exec(str)) !== null) {
-      out.push("<span class='fx d" + m[3] + "'>" + esc(m[1]) + " · " + m[2] + "</span>");
+      out.push("<span class='fx d" + m[3] + "'>" + esc(m[1]) + " · " + m[2] + " · d" + m[3] + "</span>");
     }
     return out.length ? out.join("") : esc(str);
   }
   function runGroup(title, runs) {
+    if (!runs.length) return "<div class='run-group'><h3>" + title +
+      "</h3><p class='muted'>No fixture runs in this export.</p></div>";
     var body = runs.map(function (r) {
       return "<div class='run-row'><span class='run-team'>" + esc(r.team) + "</span>" +
-        "<span class='fx d" + Math.max(1, Math.min(5, Math.round(r.avg_difficulty))) + "'>avg " + r.avg_difficulty.toFixed(2) + "</span>" +
+        "<span class='fx d" + Math.max(1, Math.min(5, Math.round(r.avg_difficulty))) + "'>avg difficulty " + fmtNum(r.avg_difficulty, 2) + "</span>" +
         "<div class='run-fx'>" + fixtureChips(r.fixtures) + "</div></div>";
     }).join("");
     return "<div class='run-group'><h3>" + title + "</h3>" + body + "</div>";
@@ -1227,19 +1227,25 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
   var bdHtml = "";
   if (viewData.fixtures.blanks.length || viewData.fixtures.doubles.length) {
     bdHtml = "<div class='bd-note'>" +
-      viewData.fixtures.blanks.map(function (b) { return "<span class='pill warn'>Blank: " + esc(b.team) + " GW" + b.gameweeks.join(", GW") + "</span>"; }).join("") +
-      viewData.fixtures.doubles.map(function (b) { return "<span class='pill'>Double: " + esc(b.team) + " GW" + b.gameweeks.join(", GW") + "</span>"; }).join("") + "</div>";
+      viewData.fixtures.blanks.map(function (b) { return "<span class='pill warn'>Blank: " + esc(b.team) + " GW" + esc(b.gameweeks.join(", GW")) + "</span>"; }).join("") +
+      viewData.fixtures.doubles.map(function (b) { return "<span class='pill'>Double: " + esc(b.team) + " GW" + esc(b.gameweeks.join(", GW")) + "</span>"; }).join("") + "</div>";
   } else {
     bdHtml = "<p class='muted'>Blanks: none in this window. Doubles: none in this window.</p>";
   }
   document.getElementById("fixtures").innerHTML =
     runGroup("Easiest runs", viewData.fixtures.best) + runGroup("Hardest runs", viewData.fixtures.worst) + bdHtml;
 
+  function generatedLabel(value) {
+    var at = value ? new Date(value) : null;
+    return at && !isNaN(at)
+      ? at.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+      : "at an unknown time — treat it as stale";
+  }
   function renderFooter() {
     var m = viewData.meta;
     document.getElementById("footer").innerHTML =
-      "<div class='footer-inner'><div class='src'>Data: official Fantasy Premier League API</div>" +
-      "<div class='gen'>Generated " + esc(m.generated_at) + ". " + esc(m.notes.length ? m.notes.join(" ") : "") + "</div></div>";
+      "<div class='footer-inner'><div class='src'>Data: official Fantasy Premier League API. Unofficial fan tool, not affiliated with the Premier League; the code is MIT-licensed, the data remains subject to its provider's terms.</div>" +
+      "<div class='gen'>Data generated " + esc(generatedLabel(m.generated_at)) + ". " + esc(m.notes.length ? m.notes.join(" ") : "") + "</div></div>";
   }
 
   /* --- Load your team: swap the on-screen team for another entry --- */
@@ -1250,7 +1256,6 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
     decisions = store.load(meta.next_gameweek);
     selectedOut = null;
     selectedIn = null;
-    undoReset = null;
     document.getElementById("team-tag").textContent = "Team data: " + viewData.meta.team_source;
     renderFooter();
     renderDynamic();
@@ -1278,7 +1283,7 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
         loadBack.style.display = "";
       })
       .catch(function (err) {
-        loadMsg.textContent = "Could not load entry " + check.id + ": " + err.message + ". The FPL API does not allow direct browser requests, so teams load through a public proxy — when the proxy is down, fork the repo for your own copy that updates daily.";
+        loadMsg.textContent = "Could not load entry " + check.id + ": " + err.message + ". Still showing the default team — entry " + check.id + " was not loaded. The FPL API does not allow direct browser requests, so teams load through a public proxy — when the proxy is down, fork the repo for your own copy that updates daily.";
         loadMsg.className = "load-msg err";
       })
       .then(function () { loadBtn.disabled = false; });
@@ -1293,7 +1298,23 @@ fetch("data.json").then(function (r) { return r.json(); }).then(function (baseDa
   renderFooter();
   renderDynamic();
 }).catch(function (err) {
-  document.getElementById("countdown-date").textContent = "Could not load data.json — run `python run.py refresh && python run.py export`.";
+  // Every section says so: blank sections read as "nothing to
+  // report", and a shell command is no use to a visitor.
+  var banner = document.getElementById("stale-banner");
+  banner.textContent = "Could not load the dashboard data, so nothing " +
+    "below is current — check your connection and reload to retry. " +
+    "Do not make transfers or chip decisions from this page until it loads.";
+  banner.classList.add("show");
+  document.getElementById("countdown-date").textContent =
+    "Deadline unavailable — data failed to load. Reload to retry.";
+  ["myweek", "xi", "team", "captain", "scout", "transfers", "fixtures"]
+    .forEach(function (id) {
+      document.getElementById(id).innerHTML =
+        "<p class='muted'>Unavailable — data failed to load. Reload to retry.</p>";
+    });
+  document.getElementById("footer").innerHTML =
+    "<div class='footer-inner'><div class='gen'>Data failed to load — " +
+    "its age is unknown, so treat anything you saw here before as stale.</div></div>";
 });
 </script>
 </body>

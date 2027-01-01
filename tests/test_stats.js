@@ -9,7 +9,7 @@ var context = {
   document: { getElementById: function () { return stats; } },
   FplDecisions: { CHIPS: [] }
 };
-var helpers = html.slice(html.indexOf("function fmtPrice("), html.indexOf('fetch("data.json")'));
+var helpers = html.slice(html.indexOf("function esc("), html.indexOf('fetch("data.json'));
 var renderer = html.match(/  function renderStats\(v\) \{[\s\S]*?\n  \}/)[0];
 vm.runInNewContext(helpers + "\n" + renderer, context);
 

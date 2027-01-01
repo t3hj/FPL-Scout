@@ -127,7 +127,7 @@
       capHtml +=
         "<div class='captain-hero'><span class='captain-star'>" +
           tags.join(" · ") + "</span>" +
-        "<div class='captain-name'>" + esc(topName) + "</div>" +
+        "<div class='captain-name'>" + esc(topName) + (top.team ? " (" + esc(top.team) + ")" : "") + "</div>" +
         "<div class='captain-score'>Captain score " +
           formatScore(top.score) + "</div>" +
         reasonHtml(top.reason) +
