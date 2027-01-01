@@ -44,7 +44,11 @@ jobs:
           d = json.load(open('docs/data.json'))
           g = datetime.fromisoformat(d['meta']['generated_at'])
           age = datetime.now(timezone.utc) - g
-          assert age < timedelta(minutes=15), 'stale export: generated_at %s (%s ago)' % (d['meta']['generated_at'], age)
+          # A future timestamp has a negative age and used to
+          # pass this check as brand new forever.
+          assert timedelta(minutes=-15) < age < timedelta(minutes=15), 'stale or future export: generated_at %s (%s ago)' % (d['meta']['generated_at'], age)
+          deadline = datetime.fromisoformat(d['meta']['next_deadline'].replace('Z', '+00:00'))
+          assert deadline > datetime.now(timezone.utc), 'export deadline %s has already passed' % d['meta']['next_deadline']
           print('export is fresh: generated_at %s' % d['meta']['generated_at'])"
       - name: Commit updated dashboard data
         run: |
